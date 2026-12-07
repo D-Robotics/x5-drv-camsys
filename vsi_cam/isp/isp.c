@@ -1937,6 +1937,26 @@ int isp_close(struct isp_device *isp, u32 inst, enum group_type type)
 	wake_up_all(&isp->ctrl_msg_waitq);
 
 	isp_post_clk_on_off(isp, false);
+	/*
+	 * ISP8000 TRM Part1 4.4.2 "Safety Reset": before resetting the ISP the
+	 * software must quiesce the AXI masters, otherwise an in-flight MCM RAW
+	 * DMA transfer is cut in the middle and the next power-on leaves the
+	 * fetch engine (FE command DMA) unresponsive. Sequence:
+	 *   1. sensor stream to ISP already stopped by isp_set_state(CLOSED) above
+	 *   2. VI_IRCL.soft_rst_mi_wrapper = 1
+	 *   3. poll MIV2_RIS3.bus_idle_done, then clear soft_rst_mi_wrapper
+	 *   4. only then the real ISP reset (isp_reset) runs
+	 * Clocks are still on here (isp_runtime_suspend gates them below).
+	 */
+	isp_write(isp, VI_IRCL, VI_IRCL_SOFT_RST_MI_WRAPPER);
+	for (i = 0; i < 50; i++) {
+		if (isp_read(isp, MIV2_RIS3) & MIV2_RIS3_BUS_IDLE_DONE)
+			break;
+		udelay(100);
+	}
+	if (i == 50)
+		dev_warn(isp->dev, "inst %d: AXI bus not idle before reset\n", inst);
+	isp_write(isp, VI_IRCL, 0);
 	isp_reset(isp);
 	rc = isp_runtime_suspend(isp->dev);
 	if (rc < 0)
