@@ -177,4 +177,10 @@ enum isp_fe_ahb_wr_en {
 	ISP_FE_AHB_WR_ENABLE,
 };
 
+/* ISP8000 TRM Part1 4.4.2 Safety Reset: VI_IRCL(0x14).bit20 soft_rst_mi_wrapper,
+ * MIV2_RIS3.bit5 bus_idle_done ("AXI bus processing completed, soft landing possible") */
+#define VI_IRCL                     (0x00000014)
+#define VI_IRCL_SOFT_RST_MI_WRAPPER BIT(20)
+#define MIV2_RIS3_BUS_IDLE_DONE     BIT(5)
+
 #endif /* _ISP8000_REGS_H_ */
